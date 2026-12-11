@@ -107,8 +107,10 @@ body{padding:0;max-width:none}
  <div class="card noprint">
   <div class="mu">From</div><input id="pf" type="date">
   <div class="mu">To</div><input id="pt" type="date">
-  <button class="btn" id="prt">Print report</button>
+  <button class="btn" id="shrep">Share report (image)</button>
+  <button class="btn s" id="prt">Print report</button>
  </div>
+ <div class="card noprint hide" id="ri"><img id="rii" alt="report" style="width:100%;border-radius:8px;background:#fff;margin-bottom:6px"><button class="btn" id="rsh">Share report</button><button class="btn s" id="rcl">Close</button></div>
  <div class="card" id="rep"></div>
 </div>
 
@@ -250,6 +252,45 @@ function renderRep(){
  +'<div style="overflow-x:auto;margin-top:10px"><table><tr><th>Date</th><th>Customer</th><th>USDT</th><th>Buy</th><th>Sell</th><th>Profit</th></tr>'
  +rows.map(function(r){return '<tr><td>'+r.date+'</td><td>'+esc(r.cust)+'</td><td>'+f(r.usdt)+'</td><td>'+f(r.avg)+'</td><td>'+f(r.rate)+'</td><td class="'+(r.profit<0?'neg':'')+'">'+f(r.profit)+'</td></tr>'}).join('')
  +'</table></div>'}
+var rblob=null;
+function shareRep(){
+ var c=calc(),fr=$('pf').value,to=$('pt').value;
+ var rows=c.rows.filter(function(r){return(!fr||r.date>=fr)&&(!to||r.date<=to)});
+ var u=0,rv=0,cg=0;rows.forEach(function(r){u+=r.usdt;rv+=r.rev;cg+=r.cogs});
+ var pr=rv-cg;
+ var S=[['USDT sold',f(u)],['Sales value (LKR)',f(rv)],['Cost of USDT sold (LKR)',f(cg)],['Avg buying cost',u?f(cg/u):'-'],['Avg selling rate',u?f(rv/u):'-'],['#Net profit (LKR)',f(pr)],['USDT stock left',f(c.stock)]];
+ var W=720,pd=36,lh=36,rh=32,H=300+S.length*lh+(rows.length+1)*rh+90;
+ var cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ var x=cv.getContext('2d'),im=new Image();
+ function clip(t,w){while(x.measureText(t).width>w&&t.length>1)t=t.slice(0,-1);return t}
+ im.onload=function(){
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,pd,pd,100,100);
+  x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle='#111';x.font='bold 34px system-ui,sans-serif';x.fillText(CO,pd+120,pd+48);
+  x.font='24px system-ui,sans-serif';x.fillStyle='#555';x.fillText('Tel: '+PH,pd+120,pd+88);
+  x.fillStyle='#d64545';x.fillRect(pd,160,W-pd*2,3);
+  var y=210;x.fillStyle='#111';x.font='bold 30px system-ui,sans-serif';x.fillText('Profit Report',pd,y);
+  y+=32;x.fillStyle='#666';x.font='20px system-ui,sans-serif';x.fillText((fr||'Start')+' to '+(to||'Today')+'  ·  Printed '+today(),pd,y);
+  y+=44;
+  S.forEach(function(r){var l=r[0],b=l.charAt(0)==='#';if(b)l=l.slice(1);
+   x.fillStyle='#111';x.font=(b?'bold 26px':'22px')+' system-ui,sans-serif';x.textAlign='left';x.fillText(l,pd,y);
+   x.textAlign='right';if(b)x.fillStyle=pr<0?'#d64545':'#0a7a58';x.fillText(r[1],W-pd,y);y+=lh});
+  y+=14;x.fillStyle='#f0f0f0';x.fillRect(pd,y-22,W-pd*2,rh);
+  x.fillStyle='#111';x.font='bold 17px system-ui,sans-serif';
+  var cx=[pd+4,170,410,500,590,W-pd-4];
+  function row(a,col){x.textAlign='left';x.fillText(a[0],cx[0],y);x.fillText(clip(a[1],150),cx[1],y);x.textAlign='right';x.fillText(a[2],cx[2],y);x.fillText(a[3],cx[3],y);x.fillText(a[4],cx[4],y);if(col)x.fillStyle=col;x.fillText(a[5],cx[5],y)}
+  row(['Date','Customer','USDT','Buy','Sell','Profit']);y+=rh;
+  x.font='17px system-ui,sans-serif';
+  rows.forEach(function(r){x.fillStyle='#111';row([r.date,r.cust,f(r.usdt),f(r.avg),f(r.rate),f(r.profit)],r.profit<0?'#d64545':'#111');y+=rh});
+  x.textAlign='center';x.fillStyle='#888';x.font='20px system-ui,sans-serif';x.fillText(CO+' · '+PH,W/2,H-30);
+  $('rii').src=cv.toDataURL('image/png');cv.toBlob(function(b){rblob=b});
+  $('ri').classList.remove('hide');$('ri').scrollIntoView()};
+ im.src=LOGO}
+$('shrep').onclick=shareRep;
+$('rcl').onclick=function(){$('ri').classList.add('hide')};
+$('rsh').onclick=function(){
+ if(!rblob)return;var fl=new File([rblob],'profit-report.png',{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl]}).catch(function(){});
+ else alert('Press and hold the report image, then tap Save')};
 $('pf').oninput=$('pt').oninput=renderRep;
 $('prt').onclick=function(){window.print()};
 $('sd').value=today();
