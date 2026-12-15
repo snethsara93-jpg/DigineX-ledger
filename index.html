@@ -46,9 +46,17 @@ th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
 body{padding:0;max-width:none}
 #sum,nav,#t-home,#t-exp,#t-buy,#t-sale,#t-pay,#t-sel,.noprint{display:none!important}
 .card{border:0;padding:0}}
+#lock{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+#lock.hide{display:none}
+#lock img{width:90px;height:90px;border-radius:16px;margin-bottom:14px}
+#lock input{max-width:260px;text-align:center;font-size:22px;letter-spacing:6px}
+#lock .btn{max-width:260px}
 </style>
 </head>
 <body>
+<div id="lock"><img id="ll" alt=""><b style="font-size:18px">DigineX Ledger</b><div class="mu" style="margin:6px 0 12px">Enter your PIN</div>
+ <input id="lp" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+ <button class="btn" id="lu">Unlock</button><div class="neg" id="lm" style="margin-top:8px"></div></div>
 <div class="card sum" id="sum"></div>
 <nav id="nav"></nav>
 
@@ -57,6 +65,12 @@ body{padding:0;max-width:none}
   <button class="btn" id="bex">Export backup</button>
   <button class="btn s" id="bim">Import backup</button>
   <div id="bimp" class="hide"><input type="file" id="bf" accept=".json,application/json,text/plain"><textarea id="bt" rows="4" placeholder="Or paste backup text here"></textarea><button class="btn" id="brs">Restore</button></div>
+ </div>
+ <div class="card" style="margin-top:10px"><b>Security</b><div class="mu" id="pst"></div>
+  <button class="btn s" id="spb">Set / change PIN</button>
+  <div id="spf" class="hide"><input id="p1" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN (4 to 6 digits)"><input id="p2" type="password" inputmode="numeric" maxlength="6" placeholder="Repeat PIN"><button class="btn" id="psv">Save PIN</button></div>
+  <button class="btn s hide" id="lkn">Lock now</button>
+  <button class="btn s hide" id="prm">Remove PIN</button>
  </div></div>
 
 <div id="t-buy" class="hide">
@@ -226,6 +240,26 @@ $('shr').onclick=function(){
  if(!blob)return;var fl=new File([blob],'invoice.png',{type:'image/png'});
  if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl]}).catch(function(){});
  else alert('Press and hold the invoice image, then tap Save')};
+function h53(s){var a=0xdeadbeef,b=0x41c6ce57;for(var i=0,c;i<s.length;i++){c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return String(4294967296*(2097151&b)+(a>>>0))}
+function getPin(){try{return localStorage.getItem('usdt_pin')}catch(e){return null}}
+function lockNow(){if(getPin()){$('lp').value='';$('lm').textContent='';$('lock').classList.remove('hide')}}
+function unlockUi(){$('lock').classList.add('hide')}
+var fails=0,until=0;
+$('lu').onclick=function(){
+ if(Date.now()<until){$('lm').textContent='Too many tries. Wait 30 seconds.';return}
+ if(h53('dx'+$('lp').value)===getPin()){fails=0;unlockUi()}
+ else{fails++;$('lp').value='';$('lm').textContent='Wrong PIN';if(fails>=5){until=Date.now()+30000;fails=0;$('lm').textContent='Too many tries. Wait 30 seconds.'}}};
+$('lp').onkeydown=function(e){if(e.key==='Enter')$('lu').onclick()};
+document.addEventListener('visibilitychange',function(){if(document.hidden)lockNow()});
+function secInfo(){var on=!!getPin();$('pst').textContent=on?'PIN lock is ON. The app locks when you leave it.':'PIN lock is OFF.';$('prm').classList.toggle('hide',!on);$('lkn').classList.toggle('hide',!on)}
+$('spb').onclick=function(){$('spf').classList.toggle('hide')};
+$('psv').onclick=function(){var a=$('p1').value,b=$('p2').value;
+ if(!/^\d{4,6}$/.test(a))return alert('PIN must be 4 to 6 digits');
+ if(a!==b)return alert('The two PINs do not match');
+ try{localStorage.setItem('usdt_pin',h53('dx'+a))}catch(e){return alert('Could not save PIN')}
+ $('p1').value='';$('p2').value='';$('spf').classList.add('hide');secInfo();alert('PIN saved. Do not forget it.')};
+$('prm').onclick=function(){if(confirm('Remove PIN lock?')){try{localStorage.removeItem('usdt_pin')}catch(e){}secInfo()}};
+$('lkn').onclick=lockNow;
 function bkInfo(){var d=D.lastBackup;$('bkd').textContent=d?'Last backup: '+d:'⚠ No backup yet. Export one now.';$('bkd').className=d?'mu':'neg mu'}
 $('bex').onclick=function(){
  D.lastBackup=today();save();var t=JSON.stringify(D);
@@ -433,7 +467,7 @@ $('pf').oninput=$('pt').oninput=renderRep;
 $('prt').onclick=function(){window.print()};
 $('sd').value=today();$('ed').value=today();
 $('bd').value=today();$('pd').value=today();
-bkInfo();show('home');
+bkInfo();secInfo();$('ll').src=LOGO;if(!getPin())unlockUi();show('home');
 </script>
 </body>
 </html>
